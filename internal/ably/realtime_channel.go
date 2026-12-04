@@ -364,7 +364,7 @@ func (c *RealtimeChannel) Attach(ctx context.Context) error {
 	}
 
 	attachTimeout := c.client.Connection.opts.realtimeRequestTimeout()
-	timeoutCtx, cancel := c.opts().contextWithTimeout(context.Background(), attachTimeout)
+	timeoutCtx, cancel := c.opts().contextWithTimeout(context.Background(), attachTimeout, timerChannelAttach)
 	defer cancel()
 	internalOpErr := make(chan error, 1)
 	go func() {
@@ -479,7 +479,7 @@ func (c *RealtimeChannel) Detach(ctx context.Context) error {
 	}
 
 	detachTimeout := c.client.Connection.opts.realtimeRequestTimeout()
-	timeoutCtx, cancel := c.opts().contextWithTimeout(context.Background(), detachTimeout)
+	timeoutCtx, cancel := c.opts().contextWithTimeout(context.Background(), detachTimeout, timerChannelDetach)
 	defer cancel()
 	internalOpErr := make(chan error, 1)
 	go func() {
@@ -1267,7 +1267,7 @@ func (c *RealtimeChannel) retryAttach(stateChange channelStateChanges) (done boo
 	defer cancel()
 
 	select {
-	case <-c.opts().After(ctx, c.opts().ChannelRetryTimeout):
+	case <-c.opts().after(ctx, c.opts().ChannelRetryTimeout, timerChannelRetry):
 	case <-stateChange:
 		// Any concurrent state change cancels the retry.
 		return true

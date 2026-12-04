@@ -41,25 +41,18 @@ func (e *websocketErr) Unwrap() error {
 }
 
 func (ws *websocketConn) Send(msg *protocolMessage) error {
-	switch ws.proto {
-	case jsonProto:
-		p, err := json.Marshal(msg)
-		if err != nil {
-			return err
-		}
-		return ws.conn.Write(context.Background(), websocket.MessageText, p)
-	case msgpackProto:
-		p, err := ablyutil.MarshalMsgpack(msg)
-		if err != nil {
-			return err
-		}
-		return ws.conn.Write(context.Background(), websocket.MessageBinary, p)
+	frame, err := encodeFrame(ws.proto, msg)
+	if err != nil {
+		return err
 	}
-	return nil
+	typ := websocket.MessageText
+	if ws.proto == msgpackProto {
+		typ = websocket.MessageBinary
+	}
+	return ws.conn.Write(context.Background(), typ, frame)
 }
 
 func (ws *websocketConn) Receive(deadline time.Time) (*protocolMessage, error) {
-	msg := &protocolMessage{}
 	var (
 		ctx    context.Context
 		cancel context.CancelFunc
@@ -74,17 +67,29 @@ func (ws *websocketConn) Receive(deadline time.Time) (*protocolMessage, error) {
 	if err != nil {
 		return nil, err
 	}
-	switch ws.proto {
-	case jsonProto:
-		err := json.Unmarshal(data, msg)
-		if err != nil {
-			return nil, err
-		}
-	case msgpackProto:
-		err := ablyutil.UnmarshalMsgpack(data, msg)
-		if err != nil {
-			return nil, err
-		}
+	return decodeFrame(ws.proto, data)
+}
+
+// encodeFrame encodes msg as the payload of one WebSocket data frame. JSON
+// travels in text frames and msgpack in binary frames.
+func encodeFrame(p proto, msg *protocolMessage) ([]byte, error) {
+	if p == msgpackProto {
+		return ablyutil.MarshalMsgpack(msg)
+	}
+	return json.Marshal(msg)
+}
+
+// decodeFrame decodes the payload of one WebSocket data frame.
+func decodeFrame(p proto, frame []byte) (*protocolMessage, error) {
+	msg := &protocolMessage{}
+	var err error
+	if p == msgpackProto {
+		err = ablyutil.UnmarshalMsgpack(frame, msg)
+	} else {
+		err = json.Unmarshal(frame, msg)
+	}
+	if err != nil {
+		return nil, err
 	}
 	return msg, nil
 }
@@ -94,15 +99,11 @@ func (ws *websocketConn) Close() error {
 }
 
 func dialWebsocket(proto string, u *url.URL, timeout time.Duration, agents map[string]string) (*websocketConn, error) {
-	ws := &websocketConn{}
-	switch proto {
-	case "application/json":
-		ws.proto = jsonProto
-	case "application/x-msgpack":
-		ws.proto = msgpackProto
-	default:
-		return nil, errors.New(`invalid protocol "` + proto + `"`)
+	p, err := protoFromSubprotocol(proto)
+	if err != nil {
+		return nil, err
 	}
+	ws := &websocketConn{proto: p}
 	// Starts a raw websocket connection with server
 	conn, resp, err := dialWebsocketTimeout(u.String(), "https://"+u.Host, timeout, agents)
 	if err != nil {
@@ -110,6 +111,18 @@ func dialWebsocket(proto string, u *url.URL, timeout time.Duration, agents map[s
 	}
 	ws.conn = conn
 	return ws, nil
+}
+
+// protoFromSubprotocol returns the encoding a WebSocket subprotocol names.
+func protoFromSubprotocol(subprotocol string) (proto, error) {
+	switch subprotocol {
+	case "application/json":
+		return jsonProto, nil
+	case "application/x-msgpack":
+		return msgpackProto, nil
+	default:
+		return 0, errors.New(`invalid protocol "` + subprotocol + `"`)
+	}
 }
 
 // dialWebsocketTimeout dials the websocket with a timeout.

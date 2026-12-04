@@ -372,3 +372,48 @@ func NewCBCCipher(opts CipherParams) (*cbcCipher, error) {
 func (p *CipherParams) SetIV(iv []byte) {
 	p.iv = iv
 }
+
+// A Clock is a time source for WithClock, such as utstest.Clock.
+type Clock interface {
+	Now() time.Time
+	After(ctx context.Context, d time.Duration, label string) <-chan time.Time
+}
+
+// WithClock makes the client read the time and arm every timer through c. Each
+// timer passes c its name, so a fake clock can report which timers are armed.
+func WithClock(c Clock) ClientOption {
+	return func(os *clientOptions) {
+		os.Now = c.Now
+		os.labelledAfter = c.After
+	}
+}
+
+// The names the library gives its timers.
+const (
+	TimerConnectionRetry    = timerConnectionRetry
+	TimerConnectionStateTTL = timerConnectionStateTTL
+	TimerChannelRetry       = timerChannelRetry
+	TimerChannelAttach      = timerChannelAttach
+	TimerChannelDetach      = timerChannelDetach
+	TimerReadDeadline       = timerReadDeadline
+)
+
+// EncodeFrame encodes msg as the WebSocket transport does for the given
+// subprotocol.
+func EncodeFrame(subprotocol string, msg *ProtocolMessage) ([]byte, error) {
+	p, err := protoFromSubprotocol(subprotocol)
+	if err != nil {
+		return nil, err
+	}
+	return encodeFrame(p, msg)
+}
+
+// DecodeFrame decodes a frame as the WebSocket transport does for the given
+// subprotocol.
+func DecodeFrame(subprotocol string, frame []byte) (*ProtocolMessage, error) {
+	p, err := protoFromSubprotocol(subprotocol)
+	if err != nil {
+		return nil, err
+	}
+	return decodeFrame(p, frame)
+}

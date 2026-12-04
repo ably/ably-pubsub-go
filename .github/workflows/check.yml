@@ -53,7 +53,7 @@ jobs:
       - name: Unit Tests
         run: |
           set -o pipefail
-          go test -v -tags=unit ./... |& tee >(~/go/bin/go-junit-report > unit.junit)
+          go test -v -race -tags=unit ./... |& tee >(~/go/bin/go-junit-report > unit.junit)
 
       - name: Upload test results
         if: always()
