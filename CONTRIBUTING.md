@@ -41,7 +41,7 @@ At each stage of the CI pipeline, test results are uploaded to a [test observabi
 The tests which don't make use of the `ablytest` package are considered unit tests. These tests exist in files which are suffixed `_test.go`. They run in the CI pipeline at the step `Unit Tests`. They can be run locally with the command: 
 
 ```
-go test -v -tags=unit ./...
+go test -v -race -tags=unit ./...
 ``` 
 
 When adding new unit tests, the following build tag must be included at the top of the file to exclude these tests from running in CI as part of the Integration test step. 
@@ -50,6 +50,8 @@ When adding new unit tests, the following build tag must be included at the top 
 //go:build !integration
 // +build !integration
 ```
+
+Unit tests run with the race detector in CI, so they must pass with `-race`.
 
 #### UTS-derived tests
 
