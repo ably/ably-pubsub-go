@@ -350,7 +350,7 @@ func (c *Connection) connectWithRetryLoop(arg connArgs) (result, error) {
 	// DISCONNECTED to SUSPENDED, which also changes the retry timeout period.
 	stateTTLCtx, cancelStateTTLTimer := context.WithCancel(context.Background())
 	defer cancelStateTTLTimer()
-	stateTTLTimer := c.opts.After(stateTTLCtx, c.suspendIn())
+	stateTTLTimer := c.opts.after(stateTTLCtx, c.suspendIn(), timerConnectionStateTTL)
 
 	for {
 		// If the connection transitions, it's because Connect or Close was called
@@ -358,7 +358,7 @@ func (c *Connection) connectWithRetryLoop(arg connArgs) (result, error) {
 		// immediately (RTN11c) or exit the loop (RTN12d).
 		timerCtx, cancelTimer := c.ctxCancelOnStateTransition()
 		if c.State() == idleState { // else it transitioned before we listened
-			<-c.opts.After(timerCtx, retryIn)
+			<-c.opts.after(timerCtx, retryIn, timerConnectionRetry)
 		}
 		cancelTimer()
 
@@ -1234,9 +1234,9 @@ func (c *Connection) retryAfterReauthorizationFailed(arg connArgs) {
 	timerCtx, cancelTimer := c.ctxCancelOnStateTransition()
 	switch c.State() {
 	case ConnectionStateDisconnected:
-		<-c.opts.After(timerCtx, c.opts.disconnectedRetryTimeout())
+		<-c.opts.after(timerCtx, c.opts.disconnectedRetryTimeout(), timerConnectionRetry)
 	case ConnectionStateSuspended:
-		<-c.opts.After(timerCtx, c.opts.suspendedRetryTimeout())
+		<-c.opts.after(timerCtx, c.opts.suspendedRetryTimeout(), timerConnectionRetry)
 	}
 	cancelTimer()
 

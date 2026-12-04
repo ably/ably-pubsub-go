@@ -393,6 +393,11 @@ type clientOptions struct {
 	Now   func() time.Time
 	After func(context.Context, time.Duration) <-chan time.Time
 
+	// labelledAfter replaces After when set. It receives the name of the
+	// timer as well, so that a fake clock can tell a test which timers are
+	// armed. Only tests set it.
+	labelledAfter func(ctx context.Context, d time.Duration, label string) <-chan time.Time
+
 	// Product/version key-value pairs to include in the agent library
 	// identifiers. This must only be used by Ably-authored SDKs (RSC7d6).
 	Agents map[string]string
@@ -1367,6 +1372,9 @@ func applyAuthOptionsWithDefaults(os ...AuthOption) *authOptions {
 	return &to
 }
 
-func (o *clientOptions) contextWithTimeout(ctx context.Context, timeout time.Duration) (context.Context, context.CancelFunc) {
-	return ablyutil.ContextWithTimeout(ctx, o.After, timeout)
+func (o *clientOptions) contextWithTimeout(ctx context.Context, timeout time.Duration, label string) (context.Context, context.CancelFunc) {
+	after := func(ctx context.Context, d time.Duration) <-chan time.Time {
+		return o.after(ctx, d, label)
+	}
+	return ablyutil.ContextWithTimeout(ctx, after, timeout)
 }
