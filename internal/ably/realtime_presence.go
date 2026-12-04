@@ -124,8 +124,11 @@ func (pres *RealtimePresence) syncWait(ctx context.Context) error {
 	// If there's an undergoing sync operation or we wait till channel gets
 	// attached, the following lock is going to block until the operations
 	// complete.
+	pres.mtx.Lock()
+	syncDone := pres.syncDone
+	pres.mtx.Unlock()
 	select {
-	case <-pres.syncDone:
+	case <-syncDone:
 		return nil
 	case <-ctx.Done():
 		return ctx.Err()
@@ -280,12 +283,16 @@ func (pres *RealtimePresence) processProtoSyncMessage(msg *protocolMessage) {
 	// This is not implemented because of additional complexity of managing locks and reverting to prev. memberstate
 	noChannelSerial, _, syncCursor := syncSerial(msg)
 
+	pres.mtx.Lock()
 	pres.syncStart() // RTP18a, RTP18c
+	pres.mtx.Unlock()
 
 	pres.processProtoPresenceMessage(msg)
 
 	if noChannelSerial || empty(syncCursor) { // RTP18c, RTP18b
+		pres.mtx.Lock()
 		pres.syncEnd()
+		pres.mtx.Unlock()
 	}
 }
 
