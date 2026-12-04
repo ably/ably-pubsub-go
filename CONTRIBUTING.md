@@ -51,6 +51,10 @@ When adding new unit tests, the following build tag must be included at the top 
 // +build !integration
 ```
 
+#### UTS-derived tests
+
+Some unit tests are derived from the [Universal Test Specifications](https://github.com/ably/specification/tree/main/uts), which describe tests for every Ably SDK in language-neutral pseudocode. [internal/ably/UTS.md](internal/ably/UTS.md) explains where they are and how to write one.
+
 #### Integration tests
 
 The tests which use the package `ablytest` are considered integration tests. These tests take longer to run than the unit tests and are mostly run in a sandbox environment. They are dependent on the sandbox environment being available and will fail if the environment is experiencing issues. There are some known issues for random failures in a few of the tests, so some of these tests may fail unexpectedly from time to time.
